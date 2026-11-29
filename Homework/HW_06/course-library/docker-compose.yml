@@ -1,0 +1,45 @@
+services:
+  backend:
+    build: ./backend
+    image: course-library-backend
+    container_name: course-backend
+    environment:
+      PORT: 3000
+      FILES_DIR: /data/files
+      METADATA_FILE: /data/metadata/files.json
+      MAX_FILE_SIZE_MB: ${MAX_FILE_SIZE_MB:-20}
+    volumes:
+      - files-data:/data/files
+      - metadata-data:/data/metadata
+    networks:
+      - course-library-network
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    image: course-library-frontend
+    container_name: course-frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+    networks:
+      - course-library-network
+    restart: unless-stopped
+
+networks:
+  course-library-network:
+    name: course-library-network
+    driver: bridge
+
+volumes:
+  files-data:
+    name: ${FILES_VOLUME:-course-files}
+  metadata-data:
+    name: ${METADATA_VOLUME:-course-metadata}
