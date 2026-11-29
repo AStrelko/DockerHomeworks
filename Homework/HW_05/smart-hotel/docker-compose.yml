@@ -1,0 +1,81 @@
+services:
+  database:
+    image: postgres:17-alpine
+    container_name: hotel-db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-smart_hotel}
+      POSTGRES_USER: ${POSTGRES_USER:-hotel_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hotel_password}
+    volumes:
+      - hotel-data:/var/lib/postgresql/data
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks:
+      - hotel-data-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-hotel_user} -d ${POSTGRES_DB:-smart_hotel}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  auth-service:
+    build: ./auth-service
+    container_name: hotel-auth
+    environment:
+      PORT: 4000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-hotel_user}:${POSTGRES_PASSWORD:-hotel_password}@database:5432/${POSTGRES_DB:-smart_hotel}
+      JWT_SECRET: ${JWT_SECRET:-development_secret}
+    depends_on:
+      database:
+        condition: service_healthy
+    networks:
+      - hotel-services-network
+      - hotel-data-network
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    container_name: hotel-backend
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-hotel_user}:${POSTGRES_PASSWORD:-hotel_password}@database:5432/${POSTGRES_DB:-smart_hotel}
+      AUTH_SERVICE_URL: http://auth-service:4000
+      JWT_SECRET: ${JWT_SECRET:-development_secret}
+    depends_on:
+      database:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+    networks:
+      - hotel-web-network
+      - hotel-services-network
+      - hotel-data-network
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    container_name: hotel-frontend
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
+    networks:
+      - hotel-web-network
+    restart: unless-stopped
+
+networks:
+  hotel-web-network:
+    name: hotel-web-network
+    driver: bridge
+  hotel-services-network:
+    name: hotel-services-network
+    driver: bridge
+    internal: true
+  hotel-data-network:
+    name: hotel-data-network
+    driver: bridge
+    internal: true
+
+volumes:
+  hotel-data:
+
