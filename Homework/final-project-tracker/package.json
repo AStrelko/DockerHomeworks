@@ -1,0 +1,1 @@
+{"name":"project-tracker","private":true,"scripts":{"start":"docker compose up --build -d","stop":"docker compose stop","down":"docker compose down","logs":"docker compose logs -f"}}
